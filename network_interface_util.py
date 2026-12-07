@@ -9,10 +9,28 @@ import subprocess
 import socket
 import psutil
 import logging
+import ipaddress
 from typing import List, Dict, Optional, Tuple
 from logging_config import get_logger
 
 logger = get_logger(__name__)
+
+
+def find_game_network_interfaces(interfaces: List[Dict], connections) -> List[int]:
+    """Match concrete local IPv4 endpoints to active interfaces without guessing."""
+    local_addresses = set()
+    for local, _remote in connections:
+        try:
+            address = ipaddress.ip_address(local[0])
+            if address.version == 4 and not address.is_unspecified and not address.is_loopback:
+                local_addresses.add(str(address))
+        except ValueError:
+            continue
+    matches = [i for i, interface in enumerate(interfaces)
+            if interface.get('is_up', False) and any(
+                address.get('addr') in local_addresses for address in interface.get('addresses', []))]
+    matched_addresses = {address.get('addr') for i in matches for address in interfaces[i].get('addresses', [])}
+    return matches if local_addresses <= matched_addresses else []
 
 
 def get_network_interfaces(lang: str = 'en') -> List[Dict]:
@@ -130,7 +148,7 @@ def display_network_interfaces(interfaces: List[Dict], lang: str = 'en') -> None
         print()
 
 
-def select_network_interface(interfaces: List[Dict], auto_detect: bool = False, lang: str = 'en') -> Optional[int]:
+def select_network_interface(interfaces: List[Dict], auto_detect: bool = False, lang: str = 'en', allow_auto_empty: bool = True) -> Optional[int]:
     """
     选择网络接口
     
@@ -163,6 +181,9 @@ def select_network_interface(interfaces: List[Dict], auto_detect: bool = False, 
         try:
             choice = input(t(lang, 'Enter network interface number: ', zh='请输入要使用的网络接口编号: ')).strip()
             if not choice:
+                if not allow_auto_empty:
+                    print(t(lang, 'Please enter a valid number!', zh='请输入有效的数字!'))
+                    continue
                 # 如果用户直接回车，尝试自动检测
                 print(t(lang, 'Auto-detecting default network interface...', zh='自动检测默认网络接口...'))
                 default_index = find_default_network_interface(interfaces, lang=lang)
@@ -181,6 +202,6 @@ def select_network_interface(interfaces: List[Dict], auto_detect: bool = False, 
                 print(t(lang, 'Invalid interface number: {p0}', zh=f'无效的接口编号: {index}', p0=index))
         except ValueError:
             print(t(lang, 'Please enter a valid number!', zh='请输入有效的数字!'))
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             print(t(lang, '\nSelection cancelled', zh='\n用户取消选择'))
             return None

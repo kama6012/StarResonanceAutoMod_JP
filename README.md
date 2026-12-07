@@ -62,6 +62,12 @@ GPU-specific:
 # Auto-select network interface (recommended)
 .\StarResonanceAutoMod.exe -a -lang en
 
+# Capture traffic from the global Steam client only
+.\StarResonanceAutoMod.exe -a --game-capture-preference steam
+
+# Specify a custom executable name
+.\StarResonanceAutoMod.exe -a --game-capture-preference custom --game-capture-custom-exe MyGame.exe
+
 # Prefer modules that contain specified attributes (recommended)
 .\StarResonanceAutoMod.exe -a -attr "Intellect Boost" "Crit Focus" "Special Attack" -lang en
 
@@ -92,6 +98,34 @@ GPU-specific:
 # Enable debug mode for detailed logs in English
 .\StarResonanceAutoMod.exe -a --debug -lang en
 ```
+
+#### 🎮 Game Process Selection
+
+Use `--game-capture-preference` (aliases: `--game`, `-g`) to select a client:
+
+| Choice | Client / behavior | Main distribution regions | Executable name |
+|---|---|---|---|
+| `legacy` | Default when omitted; no process filtering | Unrestricted | Unrestricted |
+| `auto` | All known clients listed below | Regions listed below | All known names below |
+| `wegame` | WeGame | China | `Star.exe` |
+| `standalone` | Global launcher | North America, Latin America, Europe, Middle East, Oceania | `BPSR.exe` |
+| `steam` | Global Steam | North America, Latin America, Europe, Middle East, Oceania | `BPSR_STEAM.exe` |
+| `epic` | Global Epic Games Store | North America, Latin America, Europe, Middle East, Oceania | `BPSR_EPIC.exe` |
+| `haoplaysea` | HaoPlay SEA launcher | Parts of Southeast Asia and India | `StarSEA.exe` |
+| `haoplayseasteam` | HaoPlay SEA Steam | Parts of Southeast Asia and India | `StarSEA_STEAM.exe` |
+| `xdg` | X.D. Global launcher | Japan and South Korea | `StarASIA.exe` |
+| `xdgsteam` | X.D. Global Steam | Japan and South Korea | `StarASIA_STEAM.exe` |
+| `custom` | Custom executable | Depends on client | Specify with `--game-capture-custom-exe`, check example above |
+
+Use this option when running multiple clients, such as launcher and Steam versions. All matching processes are included. It has no effect with `--load-vdata`.
+
+With a non-`legacy` `-g` choice, startup matches the selected processes' local IPv4 TCP addresses to active interfaces. `-i` overrides detection; otherwise game connections take priority even with `-a`. Start the game and connect first. If no unique match exists, choose manually. The interface is selected only at startup; VPN or route changes require a restart or explicit `-i`. With `legacy` or no `-g`, `-a` retains default-route behavior.
+
+**Privacy and responsible use:** Use only on systems and traffic you are authorized to inspect, with appropriate consent and subject to applicable game and network rules. Process names and connection data used for inference stay local; this inference does not transmit them. Capture can still receive unrelated traffic on the chosen interface before process filtering. Existing logs can contain interface names, IP addresses and remote endpoints, and `modules.vdata` stores game data: review, delete or anonymize them before sharing. Matching executable names does not authenticate a game, and same-name processes belonging to other users may match on shared machines. Use administrator privileges only when necessary.
+
+- Matching uses executable names, not installation paths, and is case-insensitive. For `custom`, specify a file name rather than a path; `.exe` is optional. Use `--game-capture-custom-exe` only with `custom`.
+- For choices other than `legacy`, the program refreshes the selected processes' IPv4 TCP connections approximately once per second and analyzes only matching packets. Packets immediately after a connection is established may be missed. If no connection is found, it waits rather than reverting to unfiltered analysis.
+- If no connection is detected, check that the game is running, the client choice and network interface are correct, and the program has permission to inspect the process. Run as administrator if necessary.
 
 #### 🗂️ Offline Run (No Re-capture Needed)
 
@@ -166,8 +200,10 @@ GPU version:
 | Option                  | Short    | Type    | Description                                                          | Examples |
 | ----------------------- | -------- | ------- | -------------------------------------------------------------------- | -------- |
 | `--list`                | `-l`     | flag    | List all network interfaces                                          | `-l`     |
-| `--auto`                | `-a`     | flag    | Auto select network interface (recommended)                          | `-a`     |
+| `--auto`                | `-a`     | flag    | Auto select interface (game connection when specified, otherwise default route) | `-a` |
 | `--interface`           | `-i`     | int     | Use the specified interface index                                    | `-i 2`   |
+| `--game-capture-preference` | `--game`, `-g` | string | Select game processes; omitted means no process filter | `-g steam` |
+| `--game-capture-custom-exe` | — | string | Executable name required with `-g custom` | `--game-capture-custom-exe MyGame.exe` |
 | `--category`            | `-c`     | string  | Module category                                                      | `attack` / `guardian` / `support` / `all` (default: all)|
 | `--attributes`          | `-attr`  | multi   | Include attributes (prioritized)                                     | `-attr "Intellect Boost" "Crit Focus"` |
 | `--exclude-attributes`  | `-exattr`| multi   | Exclude attributes (lower priority)                                  | `-exattr "Cast Focus"` |

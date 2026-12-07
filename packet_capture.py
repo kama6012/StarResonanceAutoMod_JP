@@ -17,6 +17,7 @@ import json
 from BlueProtobuf_pb2 import SyncContainerData, CharSerialize, ItemPackage, Package, Item, ModNewAttr
 from logging_config import get_logger
 from module_parser import ModuleParser
+from game_capture_preference import game_connections
 
 logger = get_logger(__name__)
 
@@ -70,7 +71,7 @@ class BinaryReader:
 class PacketCapture:
     """网络数据包抓取器"""
     
-    def __init__(self, interface: str = None, lang: str = 'en'):
+    def __init__(self, interface: str = None, lang: str = 'en', game_capture_preference: str = None, game_capture_custom_exe: str = None):
         """
         初始化抓包器
         
@@ -79,6 +80,10 @@ class PacketCapture:
         """
         self.interface = interface
         self.lang = normalize_language(lang)
+        self.game_capture_preference = game_capture_preference
+        self.game_capture_custom_exe = game_capture_custom_exe
+        self.game_connections = frozenset()
+        self._game_connection_status = None
         self.is_running = False
         self.callback = None
         self.packet_count = 0
@@ -102,6 +107,9 @@ class PacketCapture:
         """
         self.callback = callback
         self.is_running = True
+        if self.game_capture_preference not in (None, 'legacy'):
+            self._refresh_game_connections()
+            threading.Thread(target=self._game_connections_loop, daemon=True).start()
         
         logger.info(t(self.lang, 'Starting capture, interface: {p0}', zh=f"开始抓包，接口: {self.interface or '自动'}", p0=self.interface or t(self.lang, 'Auto', zh='自动')))
         
@@ -119,6 +127,27 @@ class PacketCapture:
         """停止抓包"""
         self.is_running = False
         logger.info(t(self.lang, 'Capture stopped', zh='停止抓包'))
+
+    def _refresh_game_connections(self):
+        try:
+            self.game_connections = game_connections(self.game_capture_preference, self.game_capture_custom_exe)
+            available = bool(self.game_connections)
+            if available != self._game_connection_status:
+                if available:
+                    logger.info(t(self.lang, 'Game TCP connections found: {p0}', zh=f'找到游戏 TCP 连接: {len(self.game_connections)}', p0=len(self.game_connections)))
+                else:
+                    logger.warning(t(self.lang, 'No matching game TCP connection; check the game, interface and permissions', zh='未找到匹配的游戏 TCP 连接，请检查游戏、网络接口和权限'))
+                self._game_connection_status = available
+        except Exception as e:
+            self.game_connections = frozenset()
+            self._game_connection_status = None
+            logger.warning(t(self.lang, 'Failed to inspect game connections: {p0}', zh=f'无法检查游戏连接: {e}', p0=e))
+
+    def _game_connections_loop(self):
+        while self.is_running:
+            time.sleep(1)
+            if self.is_running:
+                self._refresh_game_connections()
         
     def _capture_loop(self):
         """抓包主循环"""
@@ -157,6 +186,11 @@ class PacketCapture:
         dst_addr = ip_layer.dst
         src_port = tcp_layer.sport
         dst_port = tcp_layer.dport
+        if self.game_capture_preference not in (None, 'legacy'):
+            src = (src_addr, src_port)
+            dst = (dst_addr, dst_port)
+            if (src, dst) not in self.game_connections and (dst, src) not in self.game_connections:
+                return
         seq = tcp_layer.seq
         ack = tcp_layer.ack
         

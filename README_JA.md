@@ -54,6 +54,12 @@ python star_railway_monitor.py --lang ja --list
 # 自動選択してキャプチャを開始し、ゲームに再ログインしてキャラクターを選択
 python star_railway_monitor.py --lang ja -a
 
+# グローバル版Steamのゲームプロセスの通信だけを対象にする
+python star_railway_monitor.py --lang ja -a --game-capture-preference steam
+
+# 独自の実行ファイル名を指定する
+python star_railway_monitor.py --lang ja -a --game-capture-preference custom --game-capture-custom-exe MyGame.exe
+
 # 攻撃モジュールから、指定した属性を持つものを選別
 python star_railway_monitor.py --lang ja -a -c 攻撃 -attr 筋力強化 集中・会心
 
@@ -67,6 +73,39 @@ python star_railway_monitor.py --lang ja -a -exattr 特攻回復強化 マスタ
 python star_railway_monitor.py --lang ja --load-vdata -cs 5
 ```
 
+## プロセスの選択
+
+`--game-capture-preference`（省略形: `--game`、`-g`）には、次の選択肢を指定できます。
+
+| 選択肢 | 対応クライアント・動作 | 主な配信リージョン | 対象の実行ファイル名 |
+|---|---|---|---|
+| `legacy` | 省略時の既定動作。プロセスによる絞り込みを行わない | 指定なし | 指定なし |
+| `auto` | 以下の既知のクライアントをすべて対象にする | 以下の各リージョン | 以下の既知の実行ファイル名すべて |
+| `wegame` | WeGame 版 | 中国 | `Star.exe` |
+| `standalone` | グローバル版 ランチャー | 北米・中南米・欧州・中東・オセアニア | `BPSR.exe` |
+| `steam` | グローバル版 Steam | 北米・中南米・欧州・中東・オセアニア | `BPSR_STEAM.exe` |
+| `epic` | グローバル版 Epic Games Store | 北米・中南米・欧州・中東・オセアニア | `BPSR_EPIC.exe` |
+| `haoplaysea` | HaoPlay SEA ランチャー | 東南アジアの一部・インド | `StarSEA.exe` |
+| `haoplayseasteam` | HaoPlay SEA Steam 版 | 東南アジアの一部・インド | `StarSEA_STEAM.exe` |
+| `xdg` | X.D. Global ランチャー | 日本・韓国 | `StarASIA.exe` |
+| `xdgsteam` | X.D. Global Steam | 日本・韓国 | `StarASIA_STEAM.exe` |
+| `custom` | 独自の実行ファイル名を指定 | クライアントによる | `-g custom --game-capture-custom-exe yourbpsr.exe` |
+
+ランチャー版とSteam版を同時起動する場合等に、このオプションを利用してください。
+同名プロセスが複数ある場合はすべて対象です。`--load-vdata` 有効時には、この設定は影響しません。
+
+`-g xdg` のように `legacy` 以外を指定すると、起動時に対象プロセスの IPv4 TCP 接続のローカルアドレスから稼働中のインターフェースを推定します。`-a` を併用してもゲームの接続を優先し、`-i` を指定した場合はその指定を優先します。ゲームを先に起動して接続してください。一致がない場合や複数ある場合は手動選択となります。インターフェースは起動時に一度選択され、VPN や接続変更には自動追従しません。必要なら `--list` と `-i` を使用してください。`legacy` または `-g` 省略時の `-a` は従来どおり既定経路を使用します。
+
+### プライバシーと利用上の注意
+
+自身が管理し、通信の取得を許可された環境でのみ使用してください。プロセス名と TCP 接続情報はローカルで照合し、この推定機能から外部送信しません。ただしパケットキャプチャは選択したインターフェース上の他の通信も取得し得るため、後段で対象プロセスに絞っても完全な分離は保証されません。既存のログにはインターフェース名・IP アドレス・接続先などが含まれ、`modules.vdata` にはゲームデータが保存されます。ログや保存データを共有する前に内容を確認し、必要に応じて削除・匿名化してください。実行ファイル名の一致だけでは真正なゲームを保証できず、共有端末では同名の他ユーザーのプロセスも対象になり得ます。利用者はゲームやネットワークの規約、関係者の同意を確認し、管理者権限は必要な場合に限って使用してください。
+
+- プロセスの判定はインストール場所ではなく実行ファイル名で行い、大文字・小文字を区別しません。`custom` にはパスではなくファイル名を指定し、`.exe` は省略できます。`--game-capture-custom-exe` は `custom` と組み合わせてください。
+- `legacy` 以外では対象プロセスの IPv4 TCP 接続を約 1 秒ごとに取得し、一致したパケットだけを解析します。接続直後のパケットは取りこぼす場合があります。対象接続が見つからない場合、無制限の解析には切り替わらず待機します。
+- 接続を検出できない場合は、対象ゲームの起動、配布元の指定、ゲームが使うネットワークインターフェース、およびプロセスの参照権限を確認してください。必要に応じて管理者権限で実行してください。
+
+## モジュールの扱い
+
 キャプチャした情報は `modules.vdata` に保存されます。リポジトリに最初から含まれるファイルは上流のサンプルです。自身のモジュールを使うには、先にキャプチャしてください。
 
 言語指定を省略すると英語になります。英語・日本語・中国語の入力は表示言語にかかわらず利用できます。空白を含む英語名は `-attr "Strength Boost" "Crit Focus"` のように引用符で囲みます。
@@ -74,8 +113,6 @@ python star_railway_monitor.py --lang ja --load-vdata -cs 5
 属性名の入力では `・` を省略できます。極系は先頭の `極・` も省略でき、`極・HP吸収` / `極HP吸収` / `HP吸収` は同じ属性として扱います。`集中・会心` / `集中会心` も同じです。`-attr`、`-exattr`、`-mas` のすべてで有効です。
 
 カテゴリは `攻撃` / `防御` / `支援` / `すべて`（英語: `attack` / `guardian` / `support` / `all`）です。
-
-## 日本語の属性名
 
 | ID | 日本語入力 | 英語入力 |
 |---|---|---|

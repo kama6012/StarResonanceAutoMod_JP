@@ -67,6 +67,12 @@
 # 自动选择网络接口（推荐）
 .\StarResonanceAutoMod.exe -a
 
+# 仅处理国际版 Steam 客户端的通信
+.\StarResonanceAutoMod.exe -a --game-capture-preference steam
+
+# 指定自定义可执行文件名
+.\StarResonanceAutoMod.exe -a --game-capture-preference custom --game-capture-custom-exe MyGame.exe
+
 # 筛选包含特定属性的模组, 携带的属性会优先筛选(推荐)
 .\StarResonanceAutoMod.exe -a -attr 智力加持 暴击专注 特攻伤害
 
@@ -97,6 +103,34 @@
 # 启用调试模式查看详细信息
 .\StarResonanceAutoMod.exe -a --debug
 ```
+
+#### 🎮 游戏进程选择
+
+使用 `--game-capture-preference`（别名：`--game`、`-g`）选择客户端：
+
+| 选项 | 对应客户端 / 行为 | 主要发行地区 | 可执行文件名 |
+|---|---|---|---|
+| `legacy` | 省略时的默认行为，不按进程筛选 | 不限制 | 不限制 |
+| `auto` | 匹配下方所有已知客户端 | 下方各地区 | 下方所有已知文件名 |
+| `wegame` | WeGame 版 | 中国 | `Star.exe` |
+| `standalone` | 国际版启动器 | 北美、拉丁美洲、欧洲、中东、大洋洲 | `BPSR.exe` |
+| `steam` | 国际版 Steam | 北美、拉丁美洲、欧洲、中东、大洋洲 | `BPSR_STEAM.exe` |
+| `epic` | 国际版 Epic Games Store | 北美、拉丁美洲、欧洲、中东、大洋洲 | `BPSR_EPIC.exe` |
+| `haoplaysea` | HaoPlay SEA 启动器 | 东南亚部分地区及印度 | `StarSEA.exe` |
+| `haoplayseasteam` | HaoPlay SEA Steam 版 | 东南亚部分地区及印度 | `StarSEA_STEAM.exe` |
+| `xdg` | X.D. Global 启动器 | 日本、韩国 | `StarASIA.exe` |
+| `xdgsteam` | X.D. Global Steam 版 | 日本、韩国 | `StarASIA_STEAM.exe` |
+| `custom` | 自定义可执行文件 | 取决于客户端 | 使用 `--game-capture-custom-exe` 指定 |
+
+同时运行启动器版和 Steam 版等多个客户端时，可以使用此选项。同名进程都会被纳入。使用 `--load-vdata` 时，此选项无效。
+
+指定非 `legacy` 的 `-g` 时，启动阶段会根据目标进程 IPv4 TCP 连接的本地地址匹配启用的网络接口。`-i` 优先；未指定 `-i` 时，即使使用 `-a` 也优先根据游戏连接判断。请先启动游戏并连接。如果无法唯一匹配，将要求手动选择。接口只在启动时选择一次，VPN 或路由变化后需重启或使用 `-i`。`legacy` 或省略 `-g` 时，`-a` 保持原来的默认路由行为。
+
+**隐私与负责任使用：** 仅在获得授权并取得适当同意的设备和通信上使用，并遵守游戏与网络规则。推断使用的进程名和连接信息仅在本地处理，本功能不会将其发送到外部。进程筛选之前，抓包仍可能接收到所选接口上的其他通信。现有日志可能包含接口名称、IP 地址和远程端点，`modules.vdata` 保存游戏数据；分享之前请检查、删除或匿名化。仅凭可执行文件名无法验证游戏真实性，共享设备上其他用户的同名进程也可能匹配。只在必要时使用管理员权限。
+
+- 进程匹配依据可执行文件名，而不是安装路径，且不区分大小写。使用 `custom` 时请指定文件名而非路径，可以省略 `.exe`；`--game-capture-custom-exe` 只能与 `custom` 一起使用。
+- 除 `legacy` 外，程序约每秒刷新一次目标进程的 IPv4 TCP 连接，只解析匹配的报文。连接刚建立时的报文可能被遗漏。如果找不到连接，程序会等待，不会退回到不筛选进程的解析方式。
+- 如果无法检测到连接，请确认游戏已运行、客户端选项和网络接口正确，并且程序有权限读取目标进程。必要时请以管理员身份运行。
 
 #### 🗂️ 离线直接计算
 
@@ -171,8 +205,10 @@
 | 参数                   | 短参数    | 类型   | 说明                                        | 可选值/示例                                 |
 | ---------------------- | --------- | ------ | ------------------------------------------- | ------------------------------------------- |
 | `--list`               | `-l`      | 开关   | 列出所有网络接口                            | `-l`                                        |
-| `--auto`               | `-a`      | 开关   | 自动选择网络接口(推荐)                      | `-a`                                        |
+| `--auto`               | `-a`      | 开关   | 自动选择网络接口（指定游戏时优先游戏连接，否则默认路由） | `-a` |
 | `--interface`          | `-i`      | 整数   | 手动指定网络接口索引                        | `-i 2`                                      |
+| `--game-capture-preference` | `--game`, `-g` | 字符串 | 选择游戏进程；省略时不按进程筛选 | `-g steam` |
+| `--game-capture-custom-exe` | — | 字符串 | `-g custom` 必须指定的可执行文件名 | `--game-capture-custom-exe MyGame.exe` |
 | `--category`           | `-c`      | 字符串 | 筛选模组类型                                | `攻击` / `守护` / `辅助` / `全部`(默认全部) |
 | `--attributes`         | `-attr`   | 多值   | 指定要包含的属性词条, 优先筛选              | `-attr 智力加持 暴击专注`                   |
 | `--exclude-attributes` | `-exattr` | 多值   | 指定要排除的属性词条, 筛选优先级变低        | `-exattr 施法专注`                          |

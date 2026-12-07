@@ -1,8 +1,17 @@
-# v1.7.0-jp.1
+# v1.8.0-jp.2
 
 Based on [StarResonanceAutoMod v1.7.0](https://github.com/fudiyangjin/StarResonanceAutoMod/releases/tag/v1.7.0).
 
 ## 変更内容 / Changes
+
+- ゲームの配布元を `-g` / `--game` / `--game-capture-preference` で指定し、対応するプロセスの IPv4 TCP 接続を対象にできます。`legacy` または省略時は従来のプロセスによる絞り込みなしの動作です。
+- ゲームプロセスの接続元 IPv4 アドレスからネットワークインターフェースを推定します。`-i` は推定より優先され、候補が一意に決まらない場合は手動選択します。
+- プロセス選択、プライバシー、および接続情報の制限を各言語の README に追記しました。
+- 注意: 接続情報の更新前に新しい TCP 接続のパケットが欠落する可能性があり、サーバー検出に使ったペイロードは解析されません。`-g` 指定時にデータを取得できない場合は `-g legacy` を試してください。
+
+English: adds game process selection and startup interface inference from local IPv4 TCP connections. Explicit `-i` overrides inference; ambiguous cases require manual selection. Packets may be missed when connections change, and the detection payload is not parsed; use `-g legacy` as a workaround if necessary.
+
+### v1.7.0-jp.1
 
 - S4 のモジュールパケット解析に対応。`Item.ModPartLevel.Levels`（field 21）を属性 ID で読み込み、空または未設定の場合は旧形式の `InitLinkNums` を利用します。
 - 通常アイテム混在時の解析打ち切りと、旧形式データ欠落時の例外を修正。値のない属性・モジュールをスキップします。
@@ -22,7 +31,7 @@ and CUDA executables in the upstream-style folder layout.
 ## 配布構成 / Package layout
 
 ```text
-StarResonanceAutoMod_JP_Release_v1.7.0-jp.1/
+StarResonanceAutoMod_JP_Release_v1.8.0-jp.2/
   StarResonanceAutoMod_Release_CPU/
     StarResonanceAutoMod.exe
     modules.vdata

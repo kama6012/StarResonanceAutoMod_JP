@@ -18,7 +18,8 @@ from logging_config import setup_logging, get_logger
 from module_parser import ModuleParser
 from module_types import ModuleInfo, normalize_attribute_list, normalize_attribute_name, normalize_category
 from packet_capture import PacketCapture
-from network_interface_util import get_network_interfaces, select_network_interface
+from game_capture_preference import PREFERENCES, game_connections
+from network_interface_util import get_network_interfaces, select_network_interface, find_game_network_interfaces
 from BlueProtobuf_pb2 import CharSerialize
 
 # 多进程保护
@@ -45,7 +46,9 @@ class StarResonanceMonitor:
     
     def __init__(self, interface_index: int = None, category: str = "全部", attributes: List[str] = None,
                  exclude_attributes: List[str] = None, match_count: int = 1, enumeration_mode: bool = False,
-                 min_attr_sum: dict | None = None, combination_size: int = 4, lang: str = 'en'):
+                 min_attr_sum: dict | None = None, combination_size: int = 4, lang: str = 'en',
+                 game_capture_preference: str = None, game_capture_custom_exe: str = None,
+                 interfaces: List[Dict] = None):
         """
         初始化监控器
         
@@ -70,7 +73,7 @@ class StarResonanceMonitor:
         self.is_running = False
         
         # 获取网络接口信息
-        self.interfaces = get_network_interfaces(lang=self.lang)
+        self.interfaces = interfaces if interfaces is not None else get_network_interfaces(lang=self.lang)
         if interface_index is not None and 0 <= interface_index < len(self.interfaces):
             self.selected_interface = self.interfaces[interface_index]
         else:
@@ -78,7 +81,7 @@ class StarResonanceMonitor:
             
         # 初始化组件
         interface_name = self.selected_interface['name'] if self.selected_interface else None
-        self.packet_capture = PacketCapture(interface_name, lang=self.lang)
+        self.packet_capture = PacketCapture(interface_name, lang=self.lang, game_capture_preference=game_capture_preference, game_capture_custom_exe=game_capture_custom_exe)
         self.module_parser = ModuleParser(lang=self.lang)
         
         # 统计数据
@@ -179,8 +182,10 @@ def parse_args(argv=None):
     parser.add_argument('-h', '--help', action='help', help=t(lang, 'Show this help message and exit', zh='显示帮助并退出'))
     parser.add_argument('--interface', '-i', type=int, help=t(lang, 'Network interface index', zh='网络接口索引'))
     parser.add_argument('--debug', '-d', action='store_true', help=t(lang, 'Enable debug logging', zh='启用调试模式'))
-    parser.add_argument('--auto', '-a', action='store_true', help=t(lang, 'Auto-detect the default network interface', zh='自动检测默认网络接口'))
+    parser.add_argument('--auto', '-a', action='store_true', help=t(lang, 'Auto-detect interface: game connection when specified, otherwise default route', zh='自动选择接口：指定游戏时优先匹配游戏连接，否则使用默认路由'))
     parser.add_argument('--list', '-l', action='store_true', help=t(lang, 'List network interfaces', zh='列出所有网络接口'))
+    parser.add_argument('--game-capture-preference', '--game', '-g', type=str.lower, choices=PREFERENCES, help=t(lang, 'Restrict capture to a game distribution (default: no process filter)', zh='仅捕获指定来源的游戏进程（默认不按进程筛选）'))
+    parser.add_argument('--game-capture-custom-exe', help=t(lang, 'Executable name for custom game capture preference', zh='自定义游戏进程的可执行文件名'))
     parser.add_argument('--category', '-c', default='all', help=t(lang, 'Module category: attack/guardian/support/all (also accepts Japanese and Chinese)', zh='模组类型: 攻击/守护/辅助/全部'))
     parser.add_argument('--attributes', '-attr', nargs='+', help=t(lang, 'Target attributes (quote names containing spaces)', zh='指定要筛选的属性词条'))
     parser.add_argument('--exclude-attributes', '-exattr', nargs='+', help=t(lang, 'Attributes excluded from scoring', zh='指定计分时排除的属性词条'))
@@ -190,7 +195,12 @@ def parse_args(argv=None):
     parser.add_argument('--enumeration-mode', '-enum', action='store_true', help=t(lang, 'Use enumeration search', zh='启用枚举模式'))
     parser.add_argument('--load-vdata', '-lv', action='store_true', help=t(lang, 'Load modules.vdata from the program directory without capturing packets', zh='从程序目录读取 modules.vdata，跳过抓包'))
     parser._option_string_actions['--lang'].help = t(lang, 'Output language: en/ja/zh (default: en)', zh='输出语言: en/ja/zh (默认: en)')
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.game_capture_preference == 'custom' and (not args.game_capture_custom_exe or '/' in args.game_capture_custom_exe or '\\' in args.game_capture_custom_exe):
+        parser.error(t(lang, 'Custom game capture requires an executable name (not a path)', zh='自定义游戏捕获需要可执行文件名（不是路径）'))
+    if args.game_capture_custom_exe and args.game_capture_preference != 'custom':
+        parser.error(t(lang, 'Custom executable requires the custom game capture preference', zh='自定义可执行文件需要 custom 游戏捕获选项'))
+    return args
 
 
 def main():
@@ -278,24 +288,38 @@ def main():
     # 确定要使用的接口
     interface_index = None
     
-    if args.auto:
+    if args.interface is not None:
+        if 0 <= args.interface < len(interfaces):
+            interface_index = args.interface
+        else:
+            logger.error(t(lang, 'Invalid interface index: {p0}', zh=f'无效的接口索引: {args.interface}', p0=args.interface))
+            return
+    elif args.game_capture_preference not in (None, 'legacy'):
+        try:
+            connections = game_connections(args.game_capture_preference, args.game_capture_custom_exe, strict=True)
+            matches = find_game_network_interfaces(interfaces, connections)
+        except Exception:
+            matches = []
+        if len(matches) == 1:
+            interface_index = matches[0]
+            print(t(lang, 'Game interface selected: {p0} - {p1}', zh=f"根据游戏连接选择网络接口: {interface_index} - {interfaces[interface_index]['description']}", p0=interface_index, p1=interfaces[interface_index]['description']))
+        else:
+            print(t(lang, 'Could not uniquely determine the game interface; select it manually or use -i.', zh='无法唯一确定游戏网络接口，请手动选择或使用 -i。'))
+            interface_index = select_network_interface(interfaces, lang=lang, allow_auto_empty=False)
+            if interface_index is None:
+                logger.error(t(lang, 'No network interface selected!', zh='未选择网络接口!'))
+                return
+    elif args.auto:
         # 自动检测默认接口
         print(t(lang, 'Auto-detecting default network interface...', zh='自动检测默认网络接口...'))
         interface_index = select_network_interface(interfaces, auto_detect=True, lang=lang)
         if interface_index is None:
             logger.error(t(lang, 'Default network interface not found!', zh='未找到默认网络接口!'))
             return
-    elif args.interface is not None:
-        # 使用指定的接口索引
-        if 0 <= args.interface < len(interfaces):
-            interface_index = args.interface
-        else:
-            logger.error(t(lang, 'Invalid interface index: {p0}', zh=f'无效的接口索引: {args.interface}', p0=args.interface))
-            return
     else:
         # 交互式选择
         print(t(lang, 'Star Resonance Module Filter!', zh='星痕共鸣模组筛选器!'))
-        print(t(lang, 'Version: V1.7', zh='版本: V1.7'))
+        print(t(lang, 'Version: V1.8.0-jp.2', zh='版本: V1.8.0-jp.2'))
         print(t(lang, 'GitHub: https://github.com/fudiyangjin/StarResonanceAutoMod'))
         print()
         
@@ -314,7 +338,10 @@ def main():
         enumeration_mode=args.enumeration_mode,
         min_attr_sum=min_attr_sum,
         combination_size=args.combination_size,
-        lang=lang
+        lang=lang,
+        game_capture_preference=args.game_capture_preference,
+        game_capture_custom_exe=args.game_capture_custom_exe,
+        interfaces=interfaces
     )
     
     try:
