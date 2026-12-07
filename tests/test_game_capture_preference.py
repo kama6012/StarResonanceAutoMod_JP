@@ -66,10 +66,13 @@ class GameCaptureTests(unittest.TestCase):
 
     def test_packet_filter_both_directions_and_fail_closed(self):
         capture = PacketCapture(game_capture_preference='steam')
+        capture.is_running = True
         capture._process_tcp_stream = Mock()
         packet = IP(src='1.2.3.4', dst='10.0.0.1') / TCP(sport=456, dport=123, seq=1) / Raw(b'test')
         capture._process_tcp_packet(packet)
         capture._process_tcp_stream.assert_not_called()
+        capture._pending_packets.clear()
+        capture._pending_bytes = 0
         capture.game_connections = frozenset({(('10.0.0.1', 123), ('1.2.3.4', 456))})
         capture._process_tcp_packet(packet)
         capture._process_tcp_packet(IP(src='10.0.0.1', dst='1.2.3.4') / TCP(sport=123, dport=456, seq=1) / Raw(b'test'))

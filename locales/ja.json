@@ -37,7 +37,7 @@
   "Default network interface not found!": "既定のネットワークインターフェースが見つかりません。",
   "Invalid interface index: {p0}": "インターフェースの番号が無効です: {p0}",
   "Star Resonance Module Filter!": "スターレゾナンス モジュール最適化ツール",
-  "Version: V1.8.0-jp.2": "バージョン: V1.8.0-jp.2",
+  "Version: V1.8.1-jp.1": "バージョン: V1.8.1-jp.1",
   "GitHub: https://github.com/fudiyangjin/StarResonanceAutoMod": "GitHub: https://github.com/fudiyangjin/StarResonanceAutoMod",
   "No network interface selected!": "ネットワークインターフェースが選択されていません。",
   "Waiting for module packets... (Will exit after parsing)": "モジュールのパケットを待機しています...（解析完了後に自動終了します）",

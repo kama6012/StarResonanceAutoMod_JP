@@ -319,7 +319,7 @@ def main():
     else:
         # 交互式选择
         print(t(lang, 'Star Resonance Module Filter!', zh='星痕共鸣模组筛选器!'))
-        print(t(lang, 'Version: V1.8.0-jp.2', zh='版本: V1.8.0-jp.2'))
+        print(t(lang, 'Version: V1.8.1-jp.1', zh='版本: V1.8.1-jp.1'))
         print(t(lang, 'GitHub: https://github.com/fudiyangjin/StarResonanceAutoMod'))
         print()
         
